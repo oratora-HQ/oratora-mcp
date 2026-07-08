@@ -1,0 +1,45 @@
+{
+  "name": "@oratora/mcp",
+  "version": "0.1.2",
+  "description": "Model Context Protocol server for Oratora — create forms, quizzes and live games in your account from Claude Code and other MCP clients.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/oratora-HQ/oratora-mcp.git"
+  },
+  "type": "module",
+  "bin": {
+    "oratora-mcp": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "mcp",
+    "claude",
+    "oratora",
+    "forms",
+    "quiz",
+    "polls"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.3"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
