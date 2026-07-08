@@ -91,6 +91,8 @@ server.registerTool(
     description:
       "Create a form/survey, optionally from a template, with inline fields, and optionally publish it in one call. " +
       "Field kinds: text, email, number, phone, date, choice, rating, nps, contact, submission, section, description. " +
+      "For a multi-step/wizard form, set settings.layout = 'multistep' (or 'card'/'conversational'; default 'single_page') " +
+      "and put a 'section' field at the start of each step — a new step begins at each section and its title/description head the step. " +
       "Example field: { kind: 'choice', config: { prompt: 'Pick one', options: [{id:'a',label:'A'},{id:'b',label:'B'}], display:'radio' } }. " +
       "Templates (templateId) — forms: blank, survey, contact, rsvp, lead, quiz, poll; " +
       "hackathons: hack-blank, hack-register, hack-submit, hack-judge; " +
@@ -123,7 +125,8 @@ server.registerTool(
   {
     title: "Update form settings",
     description:
-      "Update respondent-experience settings: collectEmail, emailRequired, thankYouMessage, redirectUrl, showProgress.",
+      "Update respondent-experience settings: collectEmail, emailRequired, thankYouMessage, redirectUrl, showProgress, " +
+      "layout ('single_page' | 'multistep' | 'conversational' | 'card' — multistep/card break into steps at each 'section' field).",
     inputSchema: { formId: z.string(), settings: configObject },
   },
   ({ formId, settings }) => run(() => api(`/forms/${formId}/settings`, { method: "PATCH", body: settings })),
