@@ -56,7 +56,7 @@ async function run(fn: () => Promise<unknown>): Promise<ToolResult> {
 // shared schemas, so we accept a free-form object here and let the API enforce.
 const configObject = z.record(z.string(), z.unknown());
 const fieldInput = z.object({ kind: z.string(), config: configObject });
-const activityKind = z.enum(["poll", "word_cloud", "qa", "quiz", "rating", "nps", "open_text"]);
+const activityKind = z.enum(["poll", "word_cloud", "qa", "quiz", "rating", "nps", "open_text", "slides"]);
 const activityInput = z.object({ kind: activityKind, config: configObject });
 
 const server = new McpServer({ name: "oratora", version: "0.1.0" });
@@ -197,6 +197,57 @@ server.registerTool(
     inputSchema: { sessionId: z.string() },
   },
   ({ sessionId }) => run(() => api(`/sessions/${sessionId}/open`, { method: "POST" })),
+);
+
+server.registerTool(
+  "list_series",
+  { title: "List series", description: "List multi-round series (events with rounds carried across a leaderboard).", inputSchema: {} },
+  () => run(() => api("/series")),
+);
+
+server.registerTool(
+  "create_series",
+  {
+    title: "Create series (multi-round event)",
+    description:
+      "Create a multi-round series and, in one call, seed its competing teams and its round line-up. " +
+      "A series carries scoring across rounds; each round is a session you build/run from the dashboard. " +
+      "teams: [{ name, color? }]. rounds: [{ title }]. " +
+      "Requires the series entitlement (check with whoami; it errors if the plan lacks it). " +
+      "Returns the series joinCode, its manageUrl, and any teams/rounds created.",
+    inputSchema: {
+      title: z.string().optional(),
+      teams: z.array(z.object({ name: z.string(), color: z.string().optional() })).optional(),
+      rounds: z.array(z.object({ title: z.string() })).optional(),
+    },
+  },
+  (args) => run(() => api("/series", { method: "POST", body: args })),
+);
+
+server.registerTool(
+  "list_sponsor_reports",
+  { title: "List sponsor reports", description: "List generated sponsor engagement reports (metadata + public URLs).", inputSchema: {} },
+  () => run(() => api("/sponsors")),
+);
+
+server.registerTool(
+  "create_sponsor_report",
+  {
+    title: "Create sponsor report",
+    description:
+      "Generate a sponsor engagement report — a rollup of participation/engagement across the account's events, " +
+      "shared at a public URL you can send to a sponsor. Optionally scope it to a date window with start/end " +
+      "(ISO dates; omit both for an all-time rollup). brandLabel names the sponsor on the report. " +
+      "Requires the data-export/analytics entitlement (check with whoami; it errors if the plan lacks it). " +
+      "Returns the report's publicUrl, slug, and its rollup payload.",
+    inputSchema: {
+      title: z.string().optional(),
+      brandLabel: z.string().optional(),
+      start: z.string().optional(),
+      end: z.string().optional(),
+    },
+  },
+  (args) => run(() => api("/sponsors", { method: "POST", body: args })),
 );
 
 /* --------------------------- form management ---------------------------- */
