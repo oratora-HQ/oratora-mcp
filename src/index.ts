@@ -164,9 +164,11 @@ server.registerTool(
     title: "Create session (quiz / game / live event)",
     description:
       "Create a live session and add inline activities, optionally opening it for participants in one call. " +
-      "Activity kinds: poll, quiz, word_cloud, qa, rating, nps, open_text. " +
+      "Activity kinds: poll, quiz, word_cloud, qa, rating, nps, open_text, slides. " +
       "A quiz config: { question, options:[{id,label}], correctOptionId, timeLimitSec }. " +
       "A poll config: { question, options:[{id,label}], allowMultiple }. " +
+      "A slides config: { heading, body?, bullets?, imageUrl?, layout } where layout is title | bullets | statement | image; " +
+      "slides are presentational (no responses) — one slide per activity. " +
       "Quizzes require the scoring entitlement (check with whoami). " +
       "mode 'self_paced' makes an async quiz/survey; 'live' (default) is host-driven. Returns the joinCode + join/screen URLs.",
     inputSchema: {
@@ -183,7 +185,7 @@ server.registerTool(
   "add_activity",
   {
     title: "Add activity",
-    description: "Add an activity (poll, quiz, word_cloud, qa, rating, nps, open_text) to an existing session.",
+    description: "Add an activity (poll, quiz, word_cloud, qa, rating, nps, open_text, slides) to an existing session.",
     inputSchema: { sessionId: z.string(), kind: activityKind, config: configObject },
   },
   ({ sessionId, kind, config }) => run(() => api(`/sessions/${sessionId}/activities`, { method: "POST", body: { kind, config } })),
