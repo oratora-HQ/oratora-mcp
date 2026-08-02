@@ -56,10 +56,15 @@ async function run(fn: () => Promise<unknown>): Promise<ToolResult> {
 // shared schemas, so we accept a free-form object here and let the API enforce.
 const configObject = z.record(z.string(), z.unknown());
 const fieldInput = z.object({ kind: z.string(), config: configObject });
-const activityKind = z.enum(["poll", "word_cloud", "qa", "quiz", "rating", "nps", "open_text", "slides"]);
+// Keep in sync with ACTIVITY_KINDS in packages/shared/src/activities.ts — the API
+// validates against that list, so anything missing here is simply uncallable.
+const activityKind = z.enum([
+  "poll", "word_cloud", "qa", "quiz", "rating", "nps", "open_text",
+  "slides", "cue", "spin_wheel", "social_wall",
+]);
 const activityInput = z.object({ kind: activityKind, config: configObject });
 
-const server = new McpServer({ name: "oratora", version: "0.1.0" });
+const server = new McpServer({ name: "oratora", version: "0.5.0" });
 
 server.registerTool(
   "whoami",
@@ -164,12 +169,18 @@ server.registerTool(
     title: "Create session (quiz / game / live event)",
     description:
       "Create a live session and add inline activities, optionally opening it for participants in one call. " +
-      "Activity kinds: poll, quiz, word_cloud, qa, rating, nps, open_text, slides. " +
+      "Activity kinds: poll, quiz, word_cloud, qa, rating, nps, open_text, slides, cue, spin_wheel, social_wall. " +
       "A quiz config: { question, options:[{id,label}], correctOptionId, timeLimitSec }. " +
       "A poll config: { question, options:[{id,label}], allowMultiple }. " +
       "A slides config: { heading, body?, bullets?, imageUrl?, layout } where layout is title | bullets | statement | image; " +
       "slides are presentational (no responses) — one slide per activity. " +
-      "Quizzes require the scoring entitlement (check with whoami). " +
+      "A cue config: { label, detail?, source } where source is deck | video | other — a run-of-show marker for something " +
+      "that happens outside Oratora (the presenter's own deck, a demo, a video); landing on it blanks the big screen. " +
+      "A spin_wheel config: { title, source, entries?, removeAfterSpin } where source is participants | entries " +
+      "(entries mode needs at least 2 entries: [{id,label}]) — a host-driven random picker, collects no responses. " +
+      "A social_wall config: { prompt, moderation, showNames } where moderation is pre | open — a host-moderated message wall. " +
+      "Quizzes require the scoring entitlement; spin_wheel and social_wall require activity.spin_wheel / activity.social_wall " +
+      "(check with whoami). " +
       "mode 'self_paced' makes an async quiz/survey; 'live' (default) is host-driven. Returns the joinCode + join/screen URLs.",
     inputSchema: {
       title: z.string().optional(),
@@ -185,7 +196,9 @@ server.registerTool(
   "add_activity",
   {
     title: "Add activity",
-    description: "Add an activity (poll, quiz, word_cloud, qa, rating, nps, open_text, slides) to an existing session.",
+    description:
+      "Add an activity to an existing session. Kinds: poll, quiz, word_cloud, qa, rating, nps, open_text, slides, cue, " +
+      "spin_wheel, social_wall. The config is validated against the kind's schema (see create_session for config shapes).",
     inputSchema: { sessionId: z.string(), kind: activityKind, config: configObject },
   },
   ({ sessionId, kind, config }) => run(() => api(`/sessions/${sessionId}/activities`, { method: "POST", body: { kind, config } })),
