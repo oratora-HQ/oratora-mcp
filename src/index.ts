@@ -64,13 +64,49 @@ const activityKind = z.enum([
 ]);
 const activityInput = z.object({ kind: activityKind, config: configObject });
 
-const server = new McpServer({ name: "oratora", version: "0.5.0" });
+/** Titles and MCP annotations for every tool. Keep identical to the stdio package (@oratora/mcp). */
+const TOOL_META = {
+  whoami: { title: "Show my account", annotations: { readOnlyHint: true, openWorldHint: false } },
+  list_forms: { title: "List forms", annotations: { readOnlyHint: true, openWorldHint: false } },
+  get_form: { title: "Get form", annotations: { readOnlyHint: true, openWorldHint: false } },
+  create_form: { title: "Create form", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } },
+  add_form_field: { title: "Add form field", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } },
+  update_form_settings: { title: "Update form settings", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } },
+  publish_form: { title: "Publish form", annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+  get_form_responses: { title: "Get form responses", annotations: { readOnlyHint: true, openWorldHint: false } },
+  list_sessions: { title: "List sessions", annotations: { readOnlyHint: true, openWorldHint: false } },
+  create_session: { title: "Create session", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } },
+  add_activity: { title: "Add activity", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } },
+  open_session: { title: "Open session", annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+  list_series: { title: "List series", annotations: { readOnlyHint: true, openWorldHint: false } },
+  create_series: { title: "Create series", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } },
+  list_sponsor_reports: { title: "List sponsor reports", annotations: { readOnlyHint: true, openWorldHint: false } },
+  create_sponsor_report: { title: "Create sponsor report", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } },
+  update_form: { title: "Update form", annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+  update_form_field: { title: "Update form field", annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+  remove_form_field: { title: "Remove form field", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false } },
+  reorder_form_fields: { title: "Reorder form fields", annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+  close_form: { title: "Close form", annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+  delete_form: { title: "Delete form", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false } },
+  set_team_mode: { title: "Set team mode", annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+  add_team: { title: "Add team", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } },
+  list_teams: { title: "List teams", annotations: { readOnlyHint: true, openWorldHint: false } },
+  remove_team: { title: "Remove team", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false } },
+  present_activity: { title: "Present activity", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } },
+  end_session: { title: "End session", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false } },
+} as const;
+
+function meta(name: keyof typeof TOOL_META) {
+  const m = TOOL_META[name];
+  return { title: m.title, annotations: { ...m.annotations } };
+}
+
+const server = new McpServer({ name: "oratora", version: "0.6.0" });
 
 server.registerTool(
   "whoami",
   {
-    title: "Who am I",
-    description:
+    ...meta("whoami"), description:
       "Show the Oratora account this key targets, its plan, and its entitlements. Call first to confirm the key works and to check whether quizzes (scoring.enabled) or specific activities are available on the plan.",
     inputSchema: {},
   },
@@ -79,21 +115,20 @@ server.registerTool(
 
 server.registerTool(
   "list_forms",
-  { title: "List forms", description: "List all forms in the account with their status and share links.", inputSchema: {} },
+  { ...meta("list_forms"), description: "List all forms in the account with their status and share links.", inputSchema: {} },
   () => run(() => api("/forms")),
 );
 
 server.registerTool(
   "get_form",
-  { title: "Get form", description: "Fetch one form including its fields and public share URL.", inputSchema: { formId: z.string() } },
+  { ...meta("get_form"), description: "Fetch one form including its fields and public share URL.", inputSchema: { formId: z.string() } },
   ({ formId }) => run(() => api(`/forms/${formId}`)),
 );
 
 server.registerTool(
   "create_form",
   {
-    title: "Create form",
-    description:
+    ...meta("create_form"), description:
       "Create a form/survey, optionally from a template, with inline fields, and optionally publish it in one call. " +
       "Field kinds: text, email, number, phone, date, choice, rating, nps, contact, submission, section, description. " +
       "For a multi-step/wizard form, set settings.layout = 'multistep' (or 'card'/'conversational'; default 'single_page') " +
@@ -118,8 +153,7 @@ server.registerTool(
 server.registerTool(
   "add_form_field",
   {
-    title: "Add form field",
-    description: "Append a field to an existing form. The config is validated against the field kind's schema.",
+    ...meta("add_form_field"), description: "Append a field to an existing form. The config is validated against the field kind's schema.",
     inputSchema: { formId: z.string(), kind: z.string(), config: configObject },
   },
   ({ formId, kind, config }) => run(() => api(`/forms/${formId}/fields`, { method: "POST", body: { kind, config } })),
@@ -128,20 +162,32 @@ server.registerTool(
 server.registerTool(
   "update_form_settings",
   {
-    title: "Update form settings",
-    description:
-      "Update respondent-experience settings: collectEmail, emailRequired, thankYouMessage, redirectUrl, showProgress, " +
-      "layout ('single_page' | 'multistep' | 'conversational' | 'card' — multistep/card break into steps at each 'section' field).",
-    inputSchema: { formId: z.string(), settings: configObject },
+    ...meta("update_form_settings"), description:
+      "Update respondent settings: collectEmail, emailRequired, thankYouMessage, redirectUrl, showProgress, webhookUrl. " +
+      "settings replaces the settings object; omitted keys fall back to their defaults. " +
+      "regenerateWebhookSecret: true rotates the webhook signing secret (the old one stops working). " +
+      "To rotate only, omit settings: nothing else changes. Needs a webhook URL. " +
+      "The secret is returned once, as webhookSecret, when this call creates it (first webhook URL) or rotates it. " +
+      "Store it: no other call returns it.",
+    inputSchema: { formId: z.string(), settings: configObject.optional(), regenerateWebhookSecret: z.boolean().optional() },
   },
-  ({ formId, settings }) => run(() => api(`/forms/${formId}/settings`, { method: "PATCH", body: settings })),
+  ({ formId, settings, regenerateWebhookSecret }) =>
+    run(async () => {
+      if (settings === undefined && regenerateWebhookSecret !== true) {
+        throw new Error("Pass settings, regenerateWebhookSecret: true, or both.");
+      }
+      // Rotation only sends just the flag, so the stored settings stay as they are.
+      return api(`/forms/${formId}/settings`, {
+        method: "PATCH",
+        body: { ...(settings ?? {}), ...(regenerateWebhookSecret === true ? { regenerateWebhookSecret: true } : {}) },
+      });
+    }),
 );
 
 server.registerTool(
   "publish_form",
   {
-    title: "Publish form",
-    description: "Publish a form so it accepts responses. Requires at least one field. Returns the shareable URL.",
+    ...meta("publish_form"), description: "Publish a form so it accepts responses. Requires at least one field. Returns the shareable URL.",
     inputSchema: { formId: z.string() },
   },
   ({ formId }) => run(() => api(`/forms/${formId}/publish`, { method: "POST" })),
@@ -150,8 +196,7 @@ server.registerTool(
 server.registerTool(
   "get_form_responses",
   {
-    title: "Get form responses",
-    description: "Aggregated results for a form: total responses and per-field distributions.",
+    ...meta("get_form_responses"), description: "Aggregated results for a form: total responses and per-field distributions.",
     inputSchema: { formId: z.string() },
   },
   ({ formId }) => run(() => api(`/forms/${formId}/responses`)),
@@ -159,15 +204,14 @@ server.registerTool(
 
 server.registerTool(
   "list_sessions",
-  { title: "List sessions", description: "List live sessions (events / quizzes / games) with join codes.", inputSchema: {} },
+  { ...meta("list_sessions"), description: "List live sessions (events / quizzes / games) with join codes.", inputSchema: {} },
   () => run(() => api("/sessions")),
 );
 
 server.registerTool(
   "create_session",
   {
-    title: "Create session (quiz / game / live event)",
-    description:
+    ...meta("create_session"), description:
       "Create a live session and add inline activities, optionally opening it for participants in one call. " +
       "Activity kinds: poll, quiz, word_cloud, qa, rating, nps, open_text, slides, cue, spin_wheel, social_wall. " +
       "A quiz config: { question, options:[{id,label}], correctOptionId, timeLimitSec }. " +
@@ -195,8 +239,7 @@ server.registerTool(
 server.registerTool(
   "add_activity",
   {
-    title: "Add activity",
-    description:
+    ...meta("add_activity"), description:
       "Add an activity to an existing session. Kinds: poll, quiz, word_cloud, qa, rating, nps, open_text, slides, cue, " +
       "spin_wheel, social_wall. The config is validated against the kind's schema (see create_session for config shapes).",
     inputSchema: { sessionId: z.string(), kind: activityKind, config: configObject },
@@ -207,8 +250,7 @@ server.registerTool(
 server.registerTool(
   "open_session",
   {
-    title: "Open session",
-    description: "Open a session for joining. Returns the joinCode and participant/big-screen URLs.",
+    ...meta("open_session"), description: "Open a session for joining. Returns the joinCode and participant/big-screen URLs.",
     inputSchema: { sessionId: z.string() },
   },
   ({ sessionId }) => run(() => api(`/sessions/${sessionId}/open`, { method: "POST" })),
@@ -216,15 +258,14 @@ server.registerTool(
 
 server.registerTool(
   "list_series",
-  { title: "List series", description: "List multi-round series (events with rounds carried across a leaderboard).", inputSchema: {} },
+  { ...meta("list_series"), description: "List multi-round series (events with rounds carried across a leaderboard).", inputSchema: {} },
   () => run(() => api("/series")),
 );
 
 server.registerTool(
   "create_series",
   {
-    title: "Create series (multi-round event)",
-    description:
+    ...meta("create_series"), description:
       "Create a multi-round series and, in one call, seed its competing teams and its round line-up. " +
       "A series carries scoring across rounds; each round is a session you build/run from the dashboard. " +
       "teams: [{ name, color? }]. rounds: [{ title }]. " +
@@ -241,15 +282,14 @@ server.registerTool(
 
 server.registerTool(
   "list_sponsor_reports",
-  { title: "List sponsor reports", description: "List generated sponsor engagement reports (metadata + public URLs).", inputSchema: {} },
+  { ...meta("list_sponsor_reports"), description: "List generated sponsor engagement reports (metadata + public URLs).", inputSchema: {} },
   () => run(() => api("/sponsors")),
 );
 
 server.registerTool(
   "create_sponsor_report",
   {
-    title: "Create sponsor report",
-    description:
+    ...meta("create_sponsor_report"), description:
       "Generate a sponsor engagement report — a rollup of participation/engagement across the account's events, " +
       "shared at a public URL you can send to a sponsor. Optionally scope it to a date window with start/end " +
       "(ISO dates; omit both for an all-time rollup). brandLabel names the sponsor on the report. " +
@@ -268,64 +308,64 @@ server.registerTool(
 /* --------------------------- form management ---------------------------- */
 server.registerTool(
   "update_form",
-  { title: "Update form", description: "Update a form's title and/or description.", inputSchema: { formId: z.string(), title: z.string().optional(), description: z.string().nullable().optional() } },
+  { ...meta("update_form"), description: "Update a form's title and/or description.", inputSchema: { formId: z.string(), title: z.string().optional(), description: z.string().nullable().optional() } },
   ({ formId, title, description }) => run(() => api(`/forms/${formId}`, { method: "PATCH", body: { title, description } })),
 );
 server.registerTool(
   "update_form_field",
-  { title: "Update form field", description: "Replace a field's config (validated against the field kind's schema).", inputSchema: { formId: z.string(), fieldId: z.string(), config: configObject } },
+  { ...meta("update_form_field"), description: "Replace a field's config (validated against the field kind's schema).", inputSchema: { formId: z.string(), fieldId: z.string(), config: configObject } },
   ({ formId, fieldId, config }) => run(() => api(`/forms/${formId}/fields/${fieldId}`, { method: "PATCH", body: { config } })),
 );
 server.registerTool(
   "remove_form_field",
-  { title: "Remove form field", description: "Delete a field from a form (remaining fields are re-packed in order).", inputSchema: { formId: z.string(), fieldId: z.string() } },
+  { ...meta("remove_form_field"), description: "Delete a field from a form (remaining fields are re-packed in order).", inputSchema: { formId: z.string(), fieldId: z.string() } },
   ({ formId, fieldId }) => run(() => api(`/forms/${formId}/fields/${fieldId}`, { method: "DELETE" })),
 );
 server.registerTool(
   "reorder_form_fields",
-  { title: "Reorder form fields", description: "Set field order. orderedIds is the full field-id list, in the desired order.", inputSchema: { formId: z.string(), orderedIds: z.array(z.string()) } },
+  { ...meta("reorder_form_fields"), description: "Set field order. orderedIds is the full field-id list, in the desired order.", inputSchema: { formId: z.string(), orderedIds: z.array(z.string()) } },
   ({ formId, orderedIds }) => run(() => api(`/forms/${formId}/fields/reorder`, { method: "POST", body: { orderedIds } })),
 );
 server.registerTool(
   "close_form",
-  { title: "Close form", description: "Close a form so it stops accepting responses.", inputSchema: { formId: z.string() } },
+  { ...meta("close_form"), description: "Close a form so it stops accepting responses.", inputSchema: { formId: z.string() } },
   ({ formId }) => run(() => api(`/forms/${formId}/close`, { method: "POST" })),
 );
 server.registerTool(
   "delete_form",
-  { title: "Delete form", description: "Permanently delete a form and all its fields/responses.", inputSchema: { formId: z.string() } },
+  { ...meta("delete_form"), description: "Permanently delete a form and all its fields/responses.", inputSchema: { formId: z.string() } },
   ({ formId }) => run(() => api(`/forms/${formId}`, { method: "DELETE" })),
 );
 
 /* -------------------------- session management -------------------------- */
 server.registerTool(
   "set_team_mode",
-  { title: "Set team mode", description: "Turn team mode on/off for a draft session (requires the team-mode entitlement).", inputSchema: { sessionId: z.string(), enabled: z.boolean() } },
+  { ...meta("set_team_mode"), description: "Turn team mode on/off for a draft session (requires the team-mode entitlement).", inputSchema: { sessionId: z.string(), enabled: z.boolean() } },
   ({ sessionId, enabled }) => run(() => api(`/sessions/${sessionId}/team-mode`, { method: "POST", body: { enabled } })),
 );
 server.registerTool(
   "add_team",
-  { title: "Add team", description: "Create a team on a draft session (team mode). Needs a name and a color (hex).", inputSchema: { sessionId: z.string(), name: z.string(), color: z.string() } },
+  { ...meta("add_team"), description: "Create a team on a draft session (team mode). Needs a name and a color (hex).", inputSchema: { sessionId: z.string(), name: z.string(), color: z.string() } },
   ({ sessionId, name, color }) => run(() => api(`/sessions/${sessionId}/teams`, { method: "POST", body: { name, color } })),
 );
 server.registerTool(
   "list_teams",
-  { title: "List teams", description: "List a session's teams.", inputSchema: { sessionId: z.string() } },
+  { ...meta("list_teams"), description: "List a session's teams.", inputSchema: { sessionId: z.string() } },
   ({ sessionId }) => run(() => api(`/sessions/${sessionId}/teams`)),
 );
 server.registerTool(
   "remove_team",
-  { title: "Remove team", description: "Delete a team from a draft session.", inputSchema: { sessionId: z.string(), teamId: z.string() } },
+  { ...meta("remove_team"), description: "Delete a team from a draft session.", inputSchema: { sessionId: z.string(), teamId: z.string() } },
   ({ sessionId, teamId }) => run(() => api(`/sessions/${sessionId}/teams/${teamId}`, { method: "DELETE" })),
 );
 server.registerTool(
   "present_activity",
-  { title: "Present activity", description: "Stage a moment for an activity so it can go live in a running session.", inputSchema: { sessionId: z.string(), activityId: z.string() } },
+  { ...meta("present_activity"), description: "Stage a moment for an activity so it can go live in a running session.", inputSchema: { sessionId: z.string(), activityId: z.string() } },
   ({ sessionId, activityId }) => run(() => api(`/sessions/${sessionId}/present`, { method: "POST", body: { activityId } })),
 );
 server.registerTool(
   "end_session",
-  { title: "End session", description: "End a session and tear down its live state.", inputSchema: { sessionId: z.string() } },
+  { ...meta("end_session"), description: "End a session and tear down its live state.", inputSchema: { sessionId: z.string() } },
   ({ sessionId }) => run(() => api(`/sessions/${sessionId}/end`, { method: "POST" })),
 );
 
